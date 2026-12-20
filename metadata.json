@@ -1,0 +1,6 @@
+{
+  "name": "سبّورة — المدرس الخصوصي الذكي",
+  "description": "منصة مذاكرة عربية ذكية تضم سبورة الشرح بالصوت والصورة، رفع الكتب وتلخيصها، اختيار السنة الدراسية والمادة، وامتحانات تفاعلية لتقييم الفهم.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

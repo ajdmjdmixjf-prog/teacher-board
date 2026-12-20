@@ -1,0 +1,174 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isStringBounded(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isValidStringList(arr, maxLen) {
+      return arr is list && arr.size() <= maxLen && (arr.size() == 0 || (arr[0] is string && arr[0].size() <= 600));
+    }
+
+    function isValidMapList(arr, maxLen) {
+      return arr is list && arr.size() <= maxLen && (arr.size() == 0 || arr[0] is map);
+    }
+
+    function isValidStudentProfile(data) {
+      return data.keys().hasAll(['uid', 'displayName', 'selectedGrade', 'selectedSubject', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'selectedGrade', 'selectedSubject', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.uid == request.auth.uid
+        && isStringBounded(data.displayName, 1, 100)
+        && isStringBounded(data.selectedGrade, 1, 60)
+        && isStringBounded(data.selectedSubject, 1, 60)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidBookSummary(data) {
+      return data.keys().hasAll(['ownerId', 'title', 'grade', 'subject', 'sourceType', 'fileName', 'summary', 'keyPoints', 'definitions', 'lessonSteps', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'title', 'grade', 'subject', 'sourceType', 'fileName', 'summary', 'keyPoints', 'definitions', 'lessonSteps', 'createdAt', 'updatedAt'])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && isStringBounded(data.title, 1, 160)
+        && isStringBounded(data.grade, 1, 60)
+        && isStringBounded(data.subject, 1, 60)
+        && data.sourceType in ['pdf', 'image', 'text']
+        && isStringBounded(data.fileName, 1, 160)
+        && isStringBounded(data.summary, 1, 12000)
+        && isValidStringList(data.keyPoints, 20)
+        && isValidMapList(data.definitions, 20)
+        && isValidMapList(data.lessonSteps, 12)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidChalkboardLesson(data) {
+      return data.keys().hasAll(['ownerId', 'title', 'grade', 'subject', 'topic', 'bookId', 'steps', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'title', 'grade', 'subject', 'topic', 'bookId', 'steps', 'createdAt', 'updatedAt'])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && isStringBounded(data.title, 1, 160)
+        && isStringBounded(data.grade, 1, 60)
+        && isStringBounded(data.subject, 1, 60)
+        && isStringBounded(data.topic, 1, 200)
+        && data.bookId is string
+        && data.bookId.size() <= 128
+        && isValidMapList(data.steps, 16)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidExamAttempt(data) {
+      return data.keys().hasAll(['ownerId', 'title', 'grade', 'subject', 'difficulty', 'totalQuestions', 'correctCount', 'scorePercent', 'durationSeconds', 'questions', 'createdAt'])
+        && data.keys().hasOnly(['ownerId', 'title', 'grade', 'subject', 'difficulty', 'totalQuestions', 'correctCount', 'scorePercent', 'durationSeconds', 'questions', 'createdAt'])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && isStringBounded(data.title, 1, 160)
+        && isStringBounded(data.grade, 1, 60)
+        && isStringBounded(data.subject, 1, 60)
+        && data.difficulty in ['foundation', 'easy', 'medium', 'hard', 'expert', 'olympiad']
+        && data.totalQuestions is int && data.totalQuestions >= 1 && data.totalQuestions <= 30
+        && data.correctCount is int && data.correctCount >= 0 && data.correctCount <= data.totalQuestions
+        && data.scorePercent is int && data.scorePercent >= 0 && data.scorePercent <= 100
+        && data.durationSeconds is int && data.durationSeconds >= 0 && data.durationSeconds <= 7200
+        && isValidMapList(data.questions, 20)
+        && data.createdAt is timestamp;
+    }
+
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && userId == request.auth.uid;
+      allow list: if false;
+      allow create: if isVerifiedUser()
+        && isValidId(userId)
+        && userId == request.auth.uid
+        && isValidStudentProfile(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(userId)
+        && userId == request.auth.uid
+        && isValidStudentProfile(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'selectedGrade', 'selectedSubject', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    match /books/{bookId} {
+      allow get: if isSignedIn() && isValidId(bookId) && existing().ownerId == request.auth.uid;
+      allow list: if isSignedIn() && resource.data.ownerId == request.auth.uid;
+      allow create: if isVerifiedUser()
+        && isValidId(bookId)
+        && isValidBookSummary(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(bookId)
+        && existing().ownerId == request.auth.uid
+        && isValidBookSummary(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'grade', 'subject', 'summary', 'keyPoints', 'definitions', 'lessonSteps', 'updatedAt']);
+      allow delete: if isVerifiedUser() && isValidId(bookId) && existing().ownerId == request.auth.uid;
+    }
+
+    match /lessons/{lessonId} {
+      allow get: if isSignedIn() && isValidId(lessonId) && existing().ownerId == request.auth.uid;
+      allow list: if isSignedIn() && resource.data.ownerId == request.auth.uid;
+      allow create: if isVerifiedUser()
+        && isValidId(lessonId)
+        && isValidChalkboardLesson(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(lessonId)
+        && existing().ownerId == request.auth.uid
+        && isValidChalkboardLesson(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'grade', 'subject', 'topic', 'steps', 'updatedAt']);
+      allow delete: if isVerifiedUser() && isValidId(lessonId) && existing().ownerId == request.auth.uid;
+    }
+
+    match /examAttempts/{attemptId} {
+      allow get: if isSignedIn() && isValidId(attemptId) && existing().ownerId == request.auth.uid;
+      allow list: if isSignedIn() && resource.data.ownerId == request.auth.uid;
+      allow create: if isVerifiedUser()
+        && isValidId(attemptId)
+        && isValidExamAttempt(incoming())
+        && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isVerifiedUser() && isValidId(attemptId) && existing().ownerId == request.auth.uid;
+    }
+  }
+}

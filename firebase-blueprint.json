@@ -1,0 +1,206 @@
+{
+  "entities": {
+    "StudentProfile": {
+      "title": "StudentProfile",
+      "description": "Private student grade and subject preferences without PII.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "selectedGrade": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "selectedSubject": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "displayName", "selectedGrade", "selectedSubject", "createdAt", "updatedAt"]
+    },
+    "BookSummary": {
+      "title": "BookSummary",
+      "description": "Summarized textbook or lesson uploaded by a student.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "grade": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "subject": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "sourceType": {
+          "type": "string",
+          "enum": ["pdf", "image", "text"]
+        },
+        "fileName": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "summary": {
+          "type": "string",
+          "maxLength": 12000
+        },
+        "keyPoints": {
+          "type": "array",
+          "description": "Up to 20 core takeaways."
+        },
+        "definitions": {
+          "type": "array",
+          "description": "Up to 20 key term-definition pairs."
+        },
+        "lessonSteps": {
+          "type": "array",
+          "description": "Up to 12 chalkboard lesson steps generated from the book."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "title", "grade", "subject", "sourceType", "fileName", "summary", "keyPoints", "definitions", "lessonSteps", "createdAt", "updatedAt"]
+    },
+    "ChalkboardLesson": {
+      "title": "ChalkboardLesson",
+      "description": "Saved interactive voice-and-visual chalkboard lesson.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "grade": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "subject": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "topic": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "bookId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "steps": {
+          "type": "array",
+          "description": "Up to 16 structured chalkboard explanation steps."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "title", "grade", "subject", "topic", "bookId", "steps", "createdAt", "updatedAt"]
+    },
+    "ExamAttempt": {
+      "title": "ExamAttempt",
+      "description": "Completed student exam attempt and graded questions.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "grade": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "subject": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "difficulty": {
+          "type": "string",
+          "enum": ["foundation", "easy", "medium", "hard", "expert", "olympiad"]
+        },
+        "totalQuestions": {
+          "type": "integer"
+        },
+        "correctCount": {
+          "type": "integer"
+        },
+        "scorePercent": {
+          "type": "integer"
+        },
+        "durationSeconds": {
+          "type": "integer"
+        },
+        "questions": {
+          "type": "array",
+          "description": "Up to 20 graded exam question snapshots."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "title", "grade", "subject", "difficulty", "totalQuestions", "correctCount", "scorePercent", "durationSeconds", "questions", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/StudentProfile" },
+      "description": "Student profile and active academic year/subject preferences."
+    },
+    "/books/{bookId}": {
+      "schema": { "$ref": "#/entities/BookSummary" },
+      "description": "Uploaded textbook summaries owned by a student."
+    },
+    "/lessons/{lessonId}": {
+      "schema": { "$ref": "#/entities/ChalkboardLesson" },
+      "description": "Saved chalkboard lessons owned by a student."
+    },
+    "/examAttempts/{attemptId}": {
+      "schema": { "$ref": "#/entities/ExamAttempt" },
+      "description": "Completed exam attempts owned by a student (immutable after creation)."
+    }
+  }
+}
